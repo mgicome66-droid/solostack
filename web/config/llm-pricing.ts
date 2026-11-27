@@ -1,0 +1,2 @@
+// Representative 2026 planning tiers. USD per million tokens; not live vendor quotes.
+export const models=[{name:'Flagship',input:5,output:15},{name:'Balanced',input:1,output:4},{name:'Mini / Flash',input:0.15,output:0.6}];

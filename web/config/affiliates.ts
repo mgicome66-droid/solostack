@@ -1,0 +1,1 @@
+export const affiliates=[{title:'Vercel',tagline:'Ship your next idea in minutes.',badge:'Hosting',url:'https://vercel.com'},{title:'Supabase',tagline:'Build on a backend that scales with you.',badge:'Database',url:'https://supabase.com'},{title:'Kit',tagline:'Turn your audience into a business.',badge:'Email',url:'https://kit.com'}];

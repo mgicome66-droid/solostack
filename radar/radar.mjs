@@ -1,0 +1,17 @@
+import {mkdir,writeFile} from 'node:fs/promises';
+const warnings=[];
+function warn(source,error){const message=source+': '+error.message;warnings.push(message);console.warn('[warn] '+message)}
+async function get(url){const response=await fetch(url,{headers:{'User-Agent':'SoloStackRadar/1.0 (daily public trend research)'},signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error('HTTP '+response.status);return response.json()}
+const relevant=/show hn|ask hn|\b(ai|saas|llm|solo|indie|workflow|automation|pricing|tools?)\b/i;
+const pain=/how do you|looking for|alternative|calculator|pricing|tired of|automat(?:e|ion)|workflow/i;
+async function hn(){try{const ids=await get('https://hacker-news.firebaseio.com/v0/topstories.json');const posts=[];for(let i=0;i<Math.min(ids.length,30);i+=10)await Promise.all(ids.slice(i,i+10).map(async id=>{try{const p=await get('https://hacker-news.firebaseio.com/v0/item/'+id+'.json');if(p&&!p.dead&&!p.deleted&&relevant.test(p.title||''))posts.push({title:p.title,source:'Hacker News',score:p.score||0,comments:p.descendants||0,url:p.url||'https://news.ycombinator.com/item?id='+id})}catch(e){warn('HN item '+id,e)}}));return posts}catch(e){warn('Hacker News',e);return []}}
+async function reddit(sub){try{const data=await get('https://www.reddit.com/r/'+sub+'/hot.json?limit=15');return data.data.children.filter(p=>!p.data.stickied).map(({data:p})=>({title:p.title,source:'r/'+sub,score:p.score||0,comments:p.num_comments||0,url:'https://www.reddit.com'+p.permalink}))}catch(e){warn('r/'+sub,e);return []}}
+const clean=s=>String(s).replace(/[\[\]<>*_`\r\n]/g,' ').trim();
+function safeUrl(s){try{const u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href.replace(/\(/g,'%28').replace(/\)/g,'%29'):'#'}catch{return '#'}}
+const posts=(await Promise.all([hn(),reddit('SaaS'),reddit('indiehackers'),reddit('SideProject')])).flat().sort((a,b)=>(b.score+b.comments)-(a.score+a.comments));
+const opportunities=posts.filter(p=>pain.test(p.title));
+const row=p=>'- ['+clean(p.title)+']('+safeUrl(p.url)+') — '+p.source+' | Score: '+p.score+' | Comments: '+p.comments;
+const candidates=[...opportunities,...posts.filter(p=>!opportunities.includes(p))].slice(0,5);
+const date=new Date().toISOString().slice(0,10);
+const report=['# SoloStack Daily Brief — '+date,'','Generated at '+new Date().toISOString()+'. Ranked by score + comments. Signals are discovery leads, not validated demand.','','## Top Viral Topics','',...(posts.length?posts.map(row):['No topics available. Sources may be offline or rate limited.']),'','## Tool Opportunities','',...(opportunities.length?opportunities.map(p=>row(p)+' — **Pain-point signal: validate with builders.**'):['No matching pain-point posts found.']),'','## Top 5 X Content Angle Candidates','',...(candidates.length?candidates.map((p,i)=>(i+1)+'. Build in public: “'+clean(p.title)+'” — explain the problem, share a practical workflow, and ask builders what they would change. [Source]('+safeUrl(p.url)+')'):['No source-backed angles available today. Rerun when sources are reachable.']),'','## Source Status','',...(warnings.length?warnings.map(w=>'- '+clean(w)):['All sources completed successfully.']),''].join('\n');
+const output=new URL('./output/',import.meta.url);await mkdir(output,{recursive:true});const path=new URL('daily_brief_'+date+'.md',output);await writeFile(path,report);console.log('Wrote '+path.pathname+' ('+posts.length+' topics, '+opportunities.length+' opportunities)');
