@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <footer>
           Built for solo builders &amp; indie hackers. Estimates are planning utilities, not vendor guarantees.
         </footer>
+        <Analytics />
       </body>
     </html>
   );
